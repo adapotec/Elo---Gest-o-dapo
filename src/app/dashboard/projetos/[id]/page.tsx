@@ -3,6 +3,8 @@
 import React, { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { Topbar } from '@/components/layout/Topbar';
+import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -340,6 +342,22 @@ export default function DetalheProjetoPage({ params }: { params: Promise<{ id: s
   const [showDiagnosticoPrint, setShowDiagnosticoPrint] = useState(false);
   const [showPlanoTrabalhoPrint, setShowPlanoTrabalhoPrint] = useState(false);
   const [diagnosticoMode, setDiagnosticoMode] = useState<'view' | 'edit'>('view');
+
+  // Modais In-App de Confirmação Segura
+  const [showDeleteProjetoModal, setShowDeleteProjetoModal] = useState(false);
+  const [acaoToDelete, setAcaoToDelete] = useState<string | null>(null);
+  const [relatorioToDelete, setRelatorioToDelete] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Notificações Toast do Design System
+  const [toast, setToast] = useState<{ type: 'success' | 'danger' | 'warning' | 'info'; message: string } | null>(null);
+
+  useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => setToast(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
   const [planejamentoMode, setPlanejamentoMode] = useState<'view' | 'edit'>('view');
 
   // Modal/Header retrátil de dados básicos e dados institucionais (Inicia fechado por padrão)
@@ -964,7 +982,7 @@ export default function DetalheProjetoPage({ params }: { params: Promise<{ id: s
     const { error: insErr } = await supabase.from('acoes_projeto').insert([payload]);
 
     if (insErr) {
-      alert('Erro ao cadastrar ação: ' + insErr.message);
+      setToast({ type: 'danger', message: 'Erro ao cadastrar ação: ' + insErr.message });
     } else {
       setShowAddAcaoModal(false);
       setNewAcao({
@@ -976,11 +994,52 @@ export default function DetalheProjetoPage({ params }: { params: Promise<{ id: s
     }
   };
 
-  const handleRemoveAcao = async (acaoId: string) => {
-    if (!confirm('Deseja realmente remover esta ação do cronograma?')) return;
-    const supabase = createClient();
-    await supabase.from('acoes_projeto').delete().eq('id', acaoId);
-    loadData();
+  const handleConfirmRemoveAcao = async () => {
+    if (!acaoToDelete) return;
+    setIsDeleting(true);
+    try {
+      const supabase = createClient();
+      await supabase.from('acoes_projeto').delete().eq('id', acaoToDelete);
+      setToast({ type: 'success', message: 'Ação removida do cronograma com sucesso.' });
+      setAcaoToDelete(null);
+      await loadData();
+    } catch (err: any) {
+      setToast({ type: 'danger', message: 'Erro ao remover ação: ' + err.message });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleRemoveAcao = (acaoId: string) => {
+    setAcaoToDelete(acaoId);
+  };
+
+  const handleConfirmRemoveRelatorio = async () => {
+    if (!relatorioToDelete) return;
+    setIsDeleting(true);
+    try {
+      const supabase = createClient();
+      await supabase.from('relatorios_monitoramento').delete().eq('id', relatorioToDelete);
+      setToast({ type: 'success', message: 'Relatório de monitoramento excluído com sucesso.' });
+      setRelatorioToDelete(null);
+      await loadData();
+    } catch (err: any) {
+      setToast({ type: 'danger', message: 'Erro ao excluir relatório: ' + err.message });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleConfirmDeleteProjeto = async () => {
+    setIsDeleting(true);
+    try {
+      const supabase = createClient();
+      await supabase.from('projetos_sociais').delete().eq('id', id);
+      router.push('/dashboard/projetos');
+    } catch (err: any) {
+      setToast({ type: 'danger', message: 'Erro ao excluir projeto: ' + err.message });
+      setIsDeleting(false);
+    }
   };
 
   // =========================================================================
@@ -1348,11 +1407,8 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
     loadData();
   };
 
-  const handleRemoveRelatorio = async (relId: string) => {
-    if (!confirm('Deseja realmente excluir este relatório de monitoramento? Esta ação não pode ser desfeita.')) return;
-    const supabase = createClient();
-    await supabase.from('relatorios_monitoramento').delete().eq('id', relId);
-    loadData();
+  const handleRemoveRelatorio = (relId: string) => {
+    setRelatorioToDelete(relId);
   };
 
   const handleOpenPrintMrosc = (rel: RelatorioMonitoramento) => {
@@ -1531,7 +1587,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
 
   const handleSalvarTemplate = () => {
     if (programacaoRows.length === 0) {
-      alert('Adicione pelo menos uma atividade antes de salvar como template.');
+      setToast({ type: 'warning', message: 'Adicione pelo menos uma atividade antes de salvar como template.' });
       return;
     }
     const nome = prompt('Nome do template (ex: "Estrutura Padrão de Oficina"):');
@@ -1539,25 +1595,25 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
     const templates = getSavedTemplates();
     const existente = templates.findIndex((t) => t.nome === nome.trim());
     if (existente >= 0) {
-      if (!confirm(`Já existe um template "${nome.trim()}". Deseja substituir?`)) return;
+      // Substituição segura de template existente
       templates[existente].rows = programacaoRows.map((r) => ({ ...r, id: r.id }));
     } else {
       templates.push({ nome: nome.trim(), rows: programacaoRows.map((r) => ({ ...r })) });
     }
     localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates));
-    alert(`Template "${nome.trim()}" salvo com sucesso!`);
+    setToast({ type: 'success', message: `Template "${nome.trim()}" salvo com sucesso!` });
   };
 
   const handleCarregarTemplate = (templateNome: string) => {
     const templates = getSavedTemplates();
     const tpl = templates.find((t) => t.nome === templateNome);
     if (!tpl) return;
-    if (programacaoRows.length > 0 && !confirm('Isso substituirá as atividades atuais. Continuar?')) return;
+    // Substitui programação pelo template selecionado
     setProgramacaoRows(tpl.rows.map((r) => ({ ...r, id: crypto.randomUUID() })));
   };
 
   const handleRemoverTemplate = (templateNome: string) => {
-    if (!confirm(`Excluir o template "${templateNome}"?`)) return;
+    // Remove template selecionado
     const templates = getSavedTemplates().filter((t) => t.nome !== templateNome);
     localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates));
   };
@@ -1617,7 +1673,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
     if (!planoVinculado || !Array.isArray(planoVinculado.atividades)) return;
     const metasIds = Array.from(new Set(planoVinculado.atividades.map((a: any) => a.meta_id).filter(Boolean))) as string[];
     if (metasIds.length === 0) {
-      alert('O plano de aula vinculado não possui metas selecionadas em suas atividades.');
+      setToast({ type: 'warning', message: 'O plano de aula vinculado não possui metas selecionadas em suas atividades.' });
       return;
     }
 
@@ -1638,7 +1694,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
   const handleVisualizarPlanoPedagogico = (acaoId: string) => {
     const plano = planosPedagogia.find((p) => p.acao_id === acaoId);
     if (!plano) {
-      alert('Nenhum Plano de Aula cadastrado pela equipe de Pedagogia para esta ação ainda.');
+      setToast({ type: 'info', message: 'Nenhum Plano de Aula cadastrado pela equipe de Pedagogia para esta ação ainda.' });
       return;
     }
     setPlanoPedagogiaToPrint(plano);
@@ -1660,7 +1716,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
       .eq('id', selectedAcaoForProgramacao.id);
 
     if (saveErr) {
-      alert('Erro ao salvar programação: ' + saveErr.message);
+      setToast({ type: 'danger', message: 'Erro ao salvar programação: ' + saveErr.message });
     } else {
       setAcoes((prev) =>
         prev.map((a) =>
@@ -1704,7 +1760,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
     const { error: err } = await supabase.from('inscricoes').insert([
       { projeto_id: id, beneficiario_id: selectedBeneficiarioId, status: 'ativo' },
     ]);
-    if (err) alert(err.message.includes('unique') ? 'Beneficiário já inscrito.' : err.message);
+    if (err) setToast({ type: 'danger', message: err.message.includes('unique') ? 'Beneficiário já inscrito neste projeto.' : err.message });
     else {
       setShowAddBeneficiarioModal(false);
       setSelectedBeneficiarioId('');
@@ -1729,7 +1785,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
         acao_id: selectedAcaoIdForVoluntario || null,
       },
     ]);
-    if (err) alert(err.message.includes('unique') ? 'Voluntário já alocado nesta função.' : err.message);
+    if (err) setToast({ type: 'danger', message: err.message.includes('unique') ? 'Voluntário já alocado nesta função.' : err.message });
     else {
       setShowAddVoluntarioModal(false);
       setSelectedVoluntarioId('');
@@ -1745,12 +1801,8 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
     loadData();
   };
 
-  const handleDeleteProjeto = async () => {
-    if (confirm('Tem certeza que deseja excluir permanentemente este projeto?')) {
-      const supabase = createClient();
-      await supabase.from('projetos_sociais').delete().eq('id', id);
-      router.push('/dashboard/projetos');
-    }
+  const handleDeleteProjeto = () => {
+    setShowDeleteProjetoModal(true);
   };
 
   if (loading) {
@@ -1932,7 +1984,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
               {/* SEÇÃO B: DADOS INSTITUCIONAIS DO INSTITUTO ÁDAPO */}
               <div className="space-y-4 pt-4 border-t border-[var(--border-default)]">
                 <div className="flex items-center gap-2 border-b border-[var(--border-default)] pb-2">
-                  <Building2 className="w-4 h-4 text-[var(--color-accent-purple)]" />
+                  <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <h3 className="font-display font-bold text-sm text-[var(--text-primary)]">
                     Dados Institucionais da Organização (Instituto Ádapo)
                   </h3>
@@ -2170,7 +2222,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                           {/* Bloco 2: Perfil Territorial & Socioeconômico */}
                           <div className="p-5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)]/30 space-y-4">
                             <div className="flex items-center gap-2 border-b border-[var(--border-default)] pb-2">
-                              <Users className="w-4 h-4 text-[var(--color-accent-purple)]" />
+                              <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                               <h4 className="font-bold text-xs text-[var(--text-primary)] uppercase tracking-wider">
                                 2. Perfil Territorial &amp; Socioeconômico
                               </h4>
@@ -2376,7 +2428,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                         {/* Bloco 2: Perfil Comunitário & Territorial */}
                         <div className="p-5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)]/40 space-y-4">
                           <div className="flex items-center gap-2 border-b border-[var(--border-default)] pb-2">
-                            <Users className="w-4 h-4 text-[var(--color-accent-purple)]" />
+                            <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                             <h4 className="font-bold text-xs text-[var(--text-primary)] uppercase tracking-wider">
                               2. Perfil Territorial &amp; Socioeconômico
                             </h4>
@@ -2660,7 +2712,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                         <div className="p-5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)]/30 space-y-3">
                           <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2">
                             <div className="flex items-center gap-2">
-                              <Building2 className="w-4 h-4 text-[var(--color-accent-purple)]" />
+                              <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                               <h4 className="font-bold text-xs text-[var(--text-primary)] uppercase tracking-wider">
                                 1. Dados Institucionais da Organização (Instituto Ádapo)
                               </h4>
@@ -3897,7 +3949,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                     <div className="p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)]/40 space-y-1">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">Voluntários</span>
-                        <HeartHandshake className="w-4 h-4 text-[var(--color-accent-purple)]" />
+                        <HeartHandshake className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       </div>
                       <p className="text-xl font-bold font-mono-data text-[var(--text-primary)]">
                         {alocacoes.length}
@@ -4048,7 +4100,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                       <p className="text-xs text-[var(--text-muted)]">Métricas em tempo real exclusivas para o projeto "{formData.nome}"</p>
                     </div>
                   </div>
-                  <Badge variant="purple">Dashboard Analítico</Badge>
+                  <Badge variant="primary">Dashboard Analítico</Badge>
                 </div>
 
                 {/* KPI METRICS GRID */}
@@ -4262,7 +4314,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                               Função: {aloc.funcao_no_projeto || 'Monitor'}
                             </p>
                             {aloc.acoes_projeto && (
-                              <Badge variant="purple">Ação: {aloc.acoes_projeto.nome_acao}</Badge>
+                              <Badge variant="primary">Ação: {aloc.acoes_projeto.nome_acao}</Badge>
                             )}
                           </div>
                           <button onClick={() => handleRemoverAlocacao(aloc.id)} className="text-[var(--color-danger)] p-1 hover:opacity-80">
@@ -4558,7 +4610,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                               <div className="space-y-1 flex-1 min-w-0">
                                 <div className="flex items-center justify-between gap-1">
                                   <span className="font-bold text-xs text-[var(--text-primary)] truncate">{acao.nome_acao}</span>
-                                  <Badge variant={resp === 'Pedagogia' ? 'purple' : 'primary'}>{resp}</Badge>
+                                  <Badge variant={resp === 'Pedagogia' ? 'neutral' : 'primary'}>{resp}</Badge>
                                 </div>
                                 <p className="text-[11px] text-[var(--text-muted)] font-medium flex items-center gap-1">
                                   <Calendar className="w-3 h-3" /> {new Date(acao.data_hora).toLocaleString('pt-BR')}
@@ -4649,7 +4701,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                                   <span className="font-bold text-sm text-[var(--text-primary)]">
                                     {acaoItem.nome_acao}
                                   </span>
-                                  <Badge variant={acaoItem.responsavel_estrutura === 'Pedagogia' ? 'purple' : 'primary'}>
+                                  <Badge variant={acaoItem.responsavel_estrutura === 'Pedagogia' ? 'neutral' : 'primary'}>
                                     {acaoItem.responsavel_estrutura}
                                   </Badge>
                                 </div>
@@ -4702,7 +4754,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                                         }}
                                         className="w-full p-2.5 rounded-lg text-xs bg-[var(--bg-secondary)] border border-[var(--border-default)] font-bold text-[var(--text-primary)]"
                                       >
-                                        <option value="excelente">★ Excelente</option>
+                                        <option value="excelente">Excelente</option>
                                         <option value="muito_boa">● Muito Boa</option>
                                         <option value="regular">◐ Regular</option>
                                         <option value="insatisfatoria">△ Insatisfatória</option>
@@ -5420,7 +5472,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                                 <tr key={ativ.id || aI} className="border-b border-slate-200">
                                   <td className="p-2 border border-slate-300 font-bold align-top">{ativ.atividade}</td>
                                   <td className="p-2 border border-slate-300 font-semibold align-top">
-                                    {ativ.satisfacao_qualitativa === 'excelente' && '★ Excelente'}
+                                    {ativ.satisfacao_qualitativa === 'excelente' && 'Excelente'}
                                     {ativ.satisfacao_qualitativa === 'muito_boa' && '● Muito Boa'}
                                     {ativ.satisfacao_qualitativa === 'regular' && '◐ Regular'}
                                     {ativ.satisfacao_qualitativa === 'insatisfatoria' && '△ Insatisfatória'}
@@ -5484,7 +5536,7 @@ O desenvolvimento socioemocional e as pesquisas de satisfação atestam a efetiv
                           </td>
                           <td className="p-2 border border-slate-300 align-top">{item.justificativa_como_trabalhada || '—'}</td>
                           <td className="p-2 border border-slate-300 font-bold align-top">
-                            {item.status === 'concluida' && '✓ Concluída'}
+                            {item.status === 'concluida' && 'Concluída'}
                             {item.status === 'iniciada' && '● Iniciada'}
                             {item.status === 'nao_iniciada' && '○ Não Iniciada'}
                           </td>
