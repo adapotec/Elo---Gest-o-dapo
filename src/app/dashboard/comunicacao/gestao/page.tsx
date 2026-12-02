@@ -1,13 +1,22 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense, useCallback } from 'react';
+import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Topbar } from '@/components/layout/Topbar';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { createClient } from '@/lib/supabase/client';
 import {
   Calendar as CalendarIcon,
   Megaphone,
   FolderOpen,
+  RefreshCw,
+  ArrowLeft,
+  CheckCircle2,
+  AlertTriangle,
+  X,
 } from 'lucide-react';
 
 import {
@@ -87,6 +96,20 @@ function GestaoContent() {
 
   // Estado para converter demanda em conteúdo no calendário editorial
   const [prefillConteudo, setPrefillConteudo] = useState<Partial<ConteudoItem> | null>(null);
+
+  // Notificação Toast Unificada
+  const [toast, setToast] = useState<{ type: 'success' | 'danger' | 'warning'; message: string } | null>(null);
+
+  useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => setToast(null), 4500);
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
+
+  const notify = useCallback((type: 'success' | 'danger' | 'warning', message: string) => {
+    setToast({ type, message });
+  }, []);
 
   const supabase = createClient();
 
@@ -305,7 +328,12 @@ function GestaoContent() {
           )
         );
 
-        await supabase.from('conteudos_comunicacao').update(updatePayload).eq('id', conteudo.id);
+        const { error: updErr } = await supabase
+          .from('conteudos_comunicacao')
+          .update(updatePayload)
+          .eq('id', conteudo.id);
+        if (updErr) throw updErr;
+        notify('success', 'Publicação atualizada com sucesso!');
       } else {
         const payload: Record<string, any> = {
           titulo: conteudo.titulo || 'Nova Publicação',
@@ -342,22 +370,33 @@ function GestaoContent() {
           .select('id, titulo, descricao, observacoes, roteiro_legenda, status, tipo_conteudo, categoria, data_publicacao, link_producao, link_publicacao, checklist, projeto_id, campanha_id, responsavel_id, projetos_sociais(nome, cor_identificacao), campanhas_comunicacao(titulo), voluntarios(nome_completo)')
           .single();
 
-        if (!error && data) {
+        if (error) throw error;
+        if (data) {
           setConteudos((prev) => prev.map((c) => (c.id === tempId ? (data as ConteudoItem) : c)));
         }
+        notify('success', 'Publicação cadastrada no calendário!');
       }
 
       loadConteudosOnly();
     } catch (err: any) {
       console.error('Erro ao salvar conteúdo:', err);
-      alert('Erro ao salvar publicação: ' + err.message);
+      notify('danger', 'Erro ao salvar publicação: ' + (err?.message || 'falha inesperada.'));
+      loadConteudosOnly();
     }
   };
 
   const handleDeleteConteudo = async (id: string) => {
-    setConteudos((prev) => prev.filter((c) => c.id !== id));
-    await supabase.from('conteudos_comunicacao').delete().eq('id', id);
-    loadConteudosOnly();
+    try {
+      setConteudos((prev) => prev.filter((c) => c.id !== id));
+      const { error } = await supabase.from('conteudos_comunicacao').delete().eq('id', id);
+      if (error) throw error;
+      notify('success', 'Publicação removida do calendário editorial.');
+    } catch (err: any) {
+      console.error('Erro ao excluir conteúdo:', err);
+      notify('danger', 'Erro ao excluir publicação: ' + (err?.message || 'falha inesperada.'));
+    } finally {
+      loadConteudosOnly();
+    }
   };
 
   const handleSaveCampanha = async (campanha: Partial<CampanhaItem>) => {
@@ -398,7 +437,12 @@ function GestaoContent() {
           )
         );
 
-        await supabase.from('campanhas_comunicacao').update(updatePayload).eq('id', campanha.id);
+        const { error: updErr } = await supabase
+          .from('campanhas_comunicacao')
+          .update(updatePayload)
+          .eq('id', campanha.id);
+        if (updErr) throw updErr;
+        notify('success', 'Campanha atualizada com sucesso!');
       } else {
         const payload: Record<string, any> = {
           titulo: campanha.titulo || 'Nova Campanha',
@@ -436,22 +480,33 @@ function GestaoContent() {
           .select('*, projetos_sociais(nome, cor_identificacao), voluntarios(nome_completo)')
           .single();
 
-        if (!error && data) {
+        if (error) throw error;
+        if (data) {
           setCampanhas((prev) => prev.map((c) => (c.id === tempId ? (data as CampanhaItem) : c)));
         }
+        notify('success', 'Campanha estratégica cadastrada!');
       }
 
       loadCampanhasOnly();
     } catch (err: any) {
       console.error('Erro ao salvar campanha:', err);
-      alert('Erro ao salvar campanha: ' + err.message);
+      notify('danger', 'Erro ao salvar campanha: ' + (err?.message || 'falha inesperada.'));
+      loadCampanhasOnly();
     }
   };
 
   const handleDeleteCampanha = async (id: string) => {
-    setCampanhas((prev) => prev.filter((c) => c.id !== id));
-    await supabase.from('campanhas_comunicacao').delete().eq('id', id);
-    loadCampanhasOnly();
+    try {
+      setCampanhas((prev) => prev.filter((c) => c.id !== id));
+      const { error } = await supabase.from('campanhas_comunicacao').delete().eq('id', id);
+      if (error) throw error;
+      notify('success', 'Campanha removida com sucesso.');
+    } catch (err: any) {
+      console.error('Erro ao excluir campanha:', err);
+      notify('danger', 'Erro ao excluir campanha: ' + (err?.message || 'falha inesperada.'));
+    } finally {
+      loadCampanhasOnly();
+    }
   };
 
   const handleSaveGaleria = async (item: Partial<GaleriaItem>) => {
@@ -484,7 +539,12 @@ function GestaoContent() {
           )
         );
 
-        await supabase.from('galeria_midia_acoes').update(updatePayload).eq('id', item.id);
+        const { error: updErr } = await supabase
+          .from('galeria_midia_acoes')
+          .update(updatePayload)
+          .eq('id', item.id);
+        if (updErr) throw updErr;
+        notify('success', 'Pasta da galeria atualizada!');
       } else {
         const payload: Record<string, any> = {
           titulo: item.titulo || 'Nova Pasta de Mídia',
@@ -512,34 +572,103 @@ function GestaoContent() {
           .select('*, projetos_sociais(nome, cor_identificacao), voluntarios(nome_completo)')
           .single();
 
-        if (!error && data) {
+        if (error) throw error;
+        if (data) {
           setGaleria((prev) => prev.map((g) => (g.id === tempId ? (data as GaleriaItem) : g)));
         }
+        notify('success', 'Pasta adicionada ao acervo da galeria!');
       }
 
       loadGaleriaOnly();
     } catch (err: any) {
       console.error('Erro ao salvar galeria:', err);
-      alert('Erro ao salvar pasta da galeria: ' + err.message);
+      notify('danger', 'Erro ao salvar pasta da galeria: ' + (err?.message || 'falha inesperada.'));
+      loadGaleriaOnly();
     }
   };
 
   const handleDeleteGaleria = async (id: string) => {
-    setGaleria((prev) => prev.filter((g) => g.id !== id));
-    await supabase.from('galeria_midia_acoes').delete().eq('id', id);
-    loadGaleriaOnly();
+    try {
+      setGaleria((prev) => prev.filter((g) => g.id !== id));
+      const { error } = await supabase.from('galeria_midia_acoes').delete().eq('id', id);
+      if (error) throw error;
+      notify('success', 'Pasta removida da galeria com sucesso.');
+    } catch (err: any) {
+      console.error('Erro ao excluir galeria:', err);
+      notify('danger', 'Erro ao excluir pasta da galeria: ' + (err?.message || 'falha inesperada.'));
+    } finally {
+      loadGaleriaOnly();
+    }
   };
 
   return (
     <div className="flex-1 flex flex-col min-w-0">
-      <Topbar
-        title="Gestão de Comunicação"
-        subtitle="Planejamento Editorial, Campanhas Estratégicas e Acervo no Google Drive"
-      />
+      <Topbar />
 
-      <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto space-y-6 flex-1 overflow-y-auto">
-        {/* Seletor de Abas Superiores (Sem emojis, ícones elegantes e alto contraste) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-md overflow-x-auto custom-scrollbar">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6 flex-1 overflow-y-auto">
+        <PageHeader
+          title="Gestão de Comunicação"
+          description="Planejamento Editorial, Campanhas Estratégicas e Acervo de Mídias no Google Drive"
+          icon={<Megaphone className="w-6 h-6" />}
+          badge={<Badge variant="primary">Gestão Editorial &amp; Acervo</Badge>}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={loadAllData}
+                disabled={loading}
+                icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}
+                className="min-h-[44px]"
+              >
+                Atualizar
+              </Button>
+              <Link href="/dashboard/comunicacao">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<ArrowLeft className="w-4 h-4" />}
+                  className="min-h-[44px]"
+                >
+                  Hub Comunicação
+                </Button>
+              </Link>
+            </div>
+          }
+        />
+
+        {/* Notificação Toast Unificada */}
+        {toast && (
+          <div
+            className={`p-3.5 sm:p-4 rounded-xl text-xs sm:text-sm font-medium border shadow-xs flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-200 ${
+              toast.type === 'success'
+                ? 'bg-[var(--color-success-soft)] text-[var(--color-success)] border-[var(--color-success)]/20'
+                : toast.type === 'warning'
+                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                : 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-[var(--color-danger)]/20'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {toast.type === 'success' ? (
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-5 h-5 shrink-0" />
+              )}
+              <span>{toast.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+              title="Fechar notificação"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Seletor de Abas Superiores com Tokens Oficiais e Carrossel Tátil */}
+        <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-2xl shadow-[var(--shadow-card)] overflow-x-auto scrollbar-none touch-pan-x">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
@@ -549,17 +678,17 @@ function GestaoContent() {
                 key={tab.key}
                 type="button"
                 onClick={() => handleTabChange(tab.key)}
-                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer ${
+                className={`flex items-center gap-2.5 px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer ${
                   isActive
                     ? 'bg-[var(--color-primary)] text-white shadow-sm shadow-[var(--color-primary)]/25'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'
                 }`}
               >
                 <div
                   className={`w-5 h-5 rounded-lg flex items-center justify-center transition-colors ${
                     isActive
                       ? 'bg-white/20 text-white'
-                      : 'text-slate-400 dark:text-slate-500'
+                      : 'text-[var(--text-muted)]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -582,6 +711,7 @@ function GestaoContent() {
               onRefresh={loadAllData}
               onSaveConteudo={handleSaveConteudo}
               onDeleteConteudo={handleDeleteConteudo}
+              onNotify={notify}
               prefillConteudo={prefillConteudo}
               onClearPrefill={() => setPrefillConteudo(null)}
             />
@@ -599,6 +729,7 @@ function GestaoContent() {
               onRefresh={loadAllData}
               onSaveCampanha={handleSaveCampanha}
               onDeleteCampanha={handleDeleteCampanha}
+              onNotify={notify}
             />
           )}
 
@@ -611,6 +742,7 @@ function GestaoContent() {
               onRefresh={loadAllData}
               onSaveGaleria={handleSaveGaleria}
               onDeleteGaleria={handleDeleteGaleria}
+              onNotify={notify}
             />
           )}
         </div>

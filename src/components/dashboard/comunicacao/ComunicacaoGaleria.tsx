@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import {
   Folder,
   FolderOpen,
@@ -23,6 +24,8 @@ import {
   List,
   ChevronLeft,
   ChevronRight,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { Voluntario } from '@/components/dashboard/voluntarios/VoluntariosEquipe';
 
@@ -54,6 +57,7 @@ interface ComunicacaoGaleriaProps {
   onRefresh: () => void;
   onSaveGaleria: (item: Partial<GaleriaItem>) => Promise<void>;
   onDeleteGaleria: (id: string) => Promise<void>;
+  onNotify?: (type: 'success' | 'danger' | 'warning', message: string) => void;
 }
 
 export function ComunicacaoGaleria({
@@ -64,6 +68,7 @@ export function ComunicacaoGaleria({
   onRefresh,
   onSaveGaleria,
   onDeleteGaleria,
+  onNotify,
 }: ComunicacaoGaleriaProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [projetoFilter, setProjetoFilter] = useState('todos');
@@ -82,6 +87,19 @@ export function ComunicacaoGaleria({
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number>(9);
+  const [itemToDelete, setItemToDelete] = useState<GaleriaItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!itemToDelete) return;
+    setIsDeleting(true);
+    try {
+      await onDeleteGaleria(itemToDelete.id);
+      setItemToDelete(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleOpenNew = () => {
     setEditingId(null);
@@ -110,7 +128,7 @@ export function ComunicacaoGaleria({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formTitulo.trim() || !formLinkDrive.trim()) {
-      alert('Informe o título da pasta e o link do Google Drive.');
+      onNotify?.('warning', 'Informe o título da pasta e o link do Google Drive.');
       return;
     }
 
@@ -137,7 +155,7 @@ export function ComunicacaoGaleria({
 
       await onSaveGaleria(payload);
     } catch (err: any) {
-      alert('Erro ao salvar pasta da galeria: ' + err.message);
+      onNotify?.('danger', 'Erro ao salvar pasta da galeria: ' + (err?.message || 'falha inesperada.'));
     } finally {
       setSaving(false);
     }
@@ -273,17 +291,21 @@ export function ComunicacaoGaleria({
                       variant="ghost"
                       size="sm"
                       onClick={() => handleOpenEdit(item)}
-                      className="p-1.5 h-auto text-[var(--text-secondary)]"
+                      className="min-h-[44px] min-w-[44px] p-0 flex items-center justify-center text-[var(--text-secondary)]"
+                      title="Editar pasta"
                     >
-                      <Edit className="w-3.5 h-3.5" />
+                      <Edit className="w-4 h-4" />
+                      <span className="sr-only">Editar</span>
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => onDeleteGaleria(item.id)}
-                      className="p-1.5 h-auto text-rose-600 hover:bg-rose-500/10"
+                      onClick={() => setItemToDelete(item)}
+                      className="min-h-[44px] min-w-[44px] p-0 flex items-center justify-center text-rose-600 hover:bg-rose-500/10"
+                      title="Excluir pasta"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
+                      <span className="sr-only">Excluir</span>
                     </Button>
                   </div>
                 </div>
@@ -334,7 +356,7 @@ export function ComunicacaoGaleria({
                   href={item.link_drive}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold bg-[var(--bg-secondary)] hover:bg-[var(--color-primary)] hover:text-white text-[var(--text-primary)] transition-all cursor-pointer border border-[var(--border-default)] shadow-2xs"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 min-h-[44px] rounded-xl text-xs font-bold bg-[var(--bg-secondary)] hover:bg-[var(--color-primary)] hover:text-white text-[var(--text-primary)] transition-all cursor-pointer border border-[var(--border-default)] shadow-2xs"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   Abrir Pasta no Google Drive
@@ -447,18 +469,18 @@ export function ComunicacaoGaleria({
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(item)}
-                            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
                             title="Editar pasta"
                           >
-                            <Edit className="w-3.5 h-3.5" />
+                            <Edit className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => onDeleteGaleria(item.id)}
-                            className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                            onClick={() => setItemToDelete(item)}
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 transition-colors cursor-pointer"
                             title="Excluir pasta"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -681,10 +703,10 @@ export function ComunicacaoGaleria({
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-default)]">
-                <Button variant="secondary" size="sm" onClick={() => setShowModal(false)}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setShowModal(false)} className="min-h-[44px]">
                   Cancelar
                 </Button>
-                <Button size="sm" icon={<Save className="w-4 h-4" />} disabled={saving}>
+                <Button type="submit" size="sm" icon={<Save className="w-4 h-4" />} disabled={saving} className="min-h-[44px]">
                   {saving ? 'Salvando...' : 'Salvar Pasta'}
                 </Button>
               </div>
@@ -692,6 +714,54 @@ export function ComunicacaoGaleria({
           </div>
         </div>
       )}
+
+      {/* Modal In-App: Confirmar Exclusão de Pasta da Galeria */}
+      <Modal
+        isOpen={!!itemToDelete}
+        onClose={() => !isDeleting && setItemToDelete(null)}
+        title="Excluir Pasta da Galeria"
+        subtitle="Esta ação removerá o atalho desta pasta do acervo."
+        icon={<Trash2 className="w-5 h-5 text-[var(--color-danger)]" />}
+        maxWidth="sm"
+        footer={
+          <div className="flex items-center justify-end gap-3 w-full">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setItemToDelete(null)}
+              disabled={isDeleting}
+              className="min-h-[44px]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              icon={isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              className="min-h-[44px]"
+            >
+              {isDeleting ? 'Excluindo...' : 'Confirmar Exclusão'}
+            </Button>
+          </div>
+        }
+      >
+        {itemToDelete && (
+          <div className="space-y-3">
+            <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] space-y-1">
+              <p className="font-semibold text-sm text-[var(--text-primary)]">{itemToDelete.titulo}</p>
+              <p className="text-xs text-[var(--text-muted)] truncate">
+                {itemToDelete.projetos_sociais?.nome || 'Institucional Geral'}
+              </p>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] flex items-start gap-1.5 leading-relaxed">
+              <AlertTriangle className="w-4 h-4 text-[var(--color-danger)] shrink-0 mt-0.5" />
+              <span>A pasta no Google Drive não será apagada, apenas o registro de atalho no sistema ELO.</span>
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

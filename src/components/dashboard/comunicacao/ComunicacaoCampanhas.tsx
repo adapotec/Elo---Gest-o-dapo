@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { PapelTimbradoModal } from '@/components/ui/PapelTimbradoModal';
+import { Modal } from '@/components/ui/Modal';
 import {
   Megaphone,
   Plus,
@@ -33,6 +34,8 @@ import {
   ExternalLink,
   Check,
   Compass,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { Voluntario } from '@/components/dashboard/voluntarios/VoluntariosEquipe';
 import { ConteudoItem } from './ComunicacaoCalendario';
@@ -183,6 +186,7 @@ interface ComunicacaoCampanhasProps {
   onRefresh: () => void;
   onSaveCampanha: (campanha: Partial<CampanhaItem>) => Promise<void>;
   onDeleteCampanha: (id: string) => Promise<void>;
+  onNotify?: (type: 'success' | 'danger' | 'warning', message: string) => void;
 }
 
 // Componente de Textarea com Redimensionamento Automático Conforme Conteúdo Digitado
@@ -243,6 +247,7 @@ export function ComunicacaoCampanhas({
   onRefresh,
   onSaveCampanha,
   onDeleteCampanha,
+  onNotify,
 }: ComunicacaoCampanhasProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'todos' | CampanhaItem['status']>('todos');
@@ -296,6 +301,22 @@ export function ComunicacaoCampanhas({
   const [formIndConversoes, setFormIndConversoes] = useState('');
 
   const [saving, setSaving] = useState(false);
+  const [campanhaToDelete, setCampanhaToDelete] = useState<CampanhaItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!campanhaToDelete) return;
+    setIsDeleting(true);
+    try {
+      await onDeleteCampanha(campanhaToDelete.id);
+      if (selectedCampanha?.id === campanhaToDelete.id) {
+        setSelectedCampanha(null);
+      }
+      setCampanhaToDelete(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleToggleCanal = (canal: string) => {
     setFormCanais((prev) =>
@@ -462,7 +483,7 @@ export function ComunicacaoCampanhas({
 
   const handleSave = async () => {
     if (!formTitulo.trim()) {
-      alert('Informe o título da campanha.');
+      onNotify?.('warning', 'Informe o título da campanha.');
       return;
     }
 
@@ -512,7 +533,7 @@ export function ComunicacaoCampanhas({
 
       await onSaveCampanha(payload);
     } catch (err: any) {
-      alert('Erro ao salvar campanha: ' + err.message);
+      onNotify?.('danger', 'Erro ao salvar campanha: ' + (err?.message || 'falha inesperada.'));
     } finally {
       setSaving(false);
     }
@@ -532,7 +553,7 @@ export function ComunicacaoCampanhas({
       case 'pausada':
         return <Badge variant="warning">PAUSADA</Badge>;
       default:
-        return <Badge variant="purple">PLANEJAMENTO</Badge>;
+        return <Badge variant="primary">PLANEJAMENTO</Badge>;
     }
   };
 
@@ -977,7 +998,7 @@ export function ComunicacaoCampanhas({
                               handleOpenEditModal(camp);
                             }}
                             title="Editar campanha"
-                            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors"
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
                           >
                             <Edit className="w-4 h-4" />
                           </button>
@@ -985,12 +1006,10 @@ export function ComunicacaoCampanhas({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (confirm(`Deseja realmente excluir a campanha "${camp.titulo}"?`)) {
-                                onDeleteCampanha(camp.id);
-                              }
+                              setCampanhaToDelete(camp);
                             }}
                             title="Excluir campanha"
-                            className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 transition-colors"
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1059,6 +1078,7 @@ export function ComunicacaoCampanhas({
                 size="sm"
                 icon={<Edit className="w-4 h-4" />}
                 onClick={() => handleOpenEditModal(selectedCampanha)}
+                className="min-h-[44px]"
               >
                 Editar
               </Button>
@@ -1066,13 +1086,8 @@ export function ComunicacaoCampanhas({
                 variant="ghost"
                 size="sm"
                 icon={<Trash2 className="w-4 h-4 text-rose-600" />}
-                onClick={() => {
-                  if (confirm(`Deseja realmente excluir a campanha "${selectedCampanha.titulo}"?`)) {
-                    onDeleteCampanha(selectedCampanha.id);
-                    setSelectedCampanha(null);
-                  }
-                }}
-                className="text-rose-600 hover:bg-rose-500/10"
+                onClick={() => setCampanhaToDelete(selectedCampanha)}
+                className="text-rose-600 hover:bg-rose-500/10 min-h-[44px]"
               >
                 Excluir
               </Button>
@@ -2504,6 +2519,54 @@ export function ComunicacaoCampanhas({
           </div>
         </PapelTimbradoModal>
       )}
+
+      {/* Modal In-App: Confirmar Exclusão de Campanha */}
+      <Modal
+        isOpen={!!campanhaToDelete}
+        onClose={() => !isDeleting && setCampanhaToDelete(null)}
+        title="Excluir Campanha Estratégica"
+        subtitle="Esta ação removerá permanentemente o plano estratégico da campanha."
+        icon={<Trash2 className="w-5 h-5 text-[var(--color-danger)]" />}
+        maxWidth="sm"
+        footer={
+          <div className="flex items-center justify-end gap-3 w-full">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setCampanhaToDelete(null)}
+              disabled={isDeleting}
+              className="min-h-[44px]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              icon={isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              className="min-h-[44px]"
+            >
+              {isDeleting ? 'Excluindo...' : 'Confirmar Exclusão'}
+            </Button>
+          </div>
+        }
+      >
+        {campanhaToDelete && (
+          <div className="space-y-3">
+            <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] space-y-1">
+              <p className="font-semibold text-sm text-[var(--text-primary)]">{campanhaToDelete.titulo}</p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {campanhaToDelete.projetos_sociais?.nome || 'Campanha Institucional'}
+              </p>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] flex items-start gap-1.5 leading-relaxed">
+              <AlertTriangle className="w-4 h-4 text-[var(--color-danger)] shrink-0 mt-0.5" />
+              <span>Os conteúdos vinculados a esta campanha perderão a associação estratégica.</span>
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

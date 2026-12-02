@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { PapelTimbradoModal } from '@/components/ui/PapelTimbradoModal';
+import { Modal } from '@/components/ui/Modal';
 import {
   Calendar as CalendarIcon,
   Table as TableIcon,
@@ -39,6 +40,7 @@ import {
   FileText,
   Copy,
   Check,
+  Loader2,
 } from 'lucide-react';
 import { Voluntario } from '@/components/dashboard/voluntarios/VoluntariosEquipe';
 import {
@@ -95,6 +97,7 @@ interface ComunicacaoCalendarioProps {
   onDeleteConteudo: (id: string) => Promise<void>;
   prefillConteudo?: Partial<ConteudoItem> | null;
   onClearPrefill?: () => void;
+  onNotify?: (type: 'success' | 'danger' | 'warning', message: string) => void;
 }
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -114,6 +117,7 @@ export function ComunicacaoCalendario({
   onDeleteConteudo,
   prefillConteudo,
   onClearPrefill,
+  onNotify,
 }: ComunicacaoCalendarioProps) {
   const [viewMode, setViewMode] = useState<'tabela' | 'calendario'>('tabela');
   const [searchTerm, setSearchTerm] = useState('');
@@ -167,6 +171,27 @@ export function ComunicacaoCalendario({
 
   // Modal de Exportar PDF Timbrado Geral
   const [showPdfModal, setShowPdfModal] = useState(false);
+
+  // Modal In-App de Exclusão Segura
+  const [conteudoToDelete, setConteudoToDelete] = useState<ConteudoItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!conteudoToDelete) return;
+    setIsDeleting(true);
+    try {
+      await onDeleteConteudo(conteudoToDelete.id);
+      if (selectedDiaDetalhes) {
+        setSelectedDiaDetalhes(null);
+      }
+      if (selectedConteudoDetalhes?.id === conteudoToDelete.id) {
+        setSelectedConteudoDetalhes(null);
+      }
+      setConteudoToDelete(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handlePrevMonth = () => setCurrentDate(new Date(currentYear, currentMonth - 1, 1));
   const handleNextMonth = () => setCurrentDate(new Date(currentYear, currentMonth + 1, 1));
@@ -262,7 +287,7 @@ export function ComunicacaoCalendario({
 
     // Stories são temporários e não exigem link obrigatório
     if (quickPublishItem.tipo_conteudo !== 'stories' && !quickPublishUrl.trim()) {
-      alert('Por favor, informe o link do conteúdo publicado na rede social.');
+      onNotify?.('warning', 'Por favor, informe o link do conteúdo publicado na rede social.');
       return;
     }
 
@@ -279,7 +304,7 @@ export function ComunicacaoCalendario({
         link_publicacao: urlToUpdate,
       });
     } catch (err: any) {
-      alert('Erro ao marcar publicação: ' + err.message);
+      onNotify?.('danger', 'Erro ao marcar publicação: ' + (err?.message || 'falha inesperada.'));
     } finally {
       setQuickPublishing(false);
     }
@@ -289,13 +314,16 @@ export function ComunicacaoCalendario({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formTitulo.trim() || !formDataPub) {
-      alert('Informe o título e a data de publicação.');
+      onNotify?.('warning', 'Informe o título e a data de publicação.');
       return;
     }
 
     // Validação obrigatória do Link de Publicação ao marcar como publicado (exceto para Stories que são temporários)
     if (formStatus === 'publicado' && formTipo !== 'stories' && !formLinkPublicacao.trim()) {
-      alert('Ao marcar um conteúdo como "Publicado", é obrigatório inserir o link dele na rede social publicada (exceto Stories).');
+      onNotify?.(
+        'warning',
+        'Ao marcar um conteúdo como "Publicado", é obrigatório inserir o link na rede social (exceto Stories).'
+      );
       return;
     }
 
@@ -332,7 +360,7 @@ export function ComunicacaoCalendario({
 
       await onSaveConteudo(payload);
     } catch (err: any) {
-      alert('Erro ao salvar conteúdo: ' + err.message);
+      onNotify?.('danger', 'Erro ao salvar conteúdo: ' + (err?.message || 'falha inesperada.'));
     } finally {
       setSaving(false);
     }
@@ -544,7 +572,7 @@ export function ComunicacaoCalendario({
       case 'producao':
         return <Badge variant="warning" className="whitespace-nowrap">EM PRODUÇÃO</Badge>;
       case 'analise':
-        return <Badge variant="purple" className="whitespace-nowrap">EM ANÁLISE</Badge>;
+        return <Badge variant="primary" className="whitespace-nowrap">EM ANÁLISE</Badge>;
       case 'em_atraso':
         return (
           <Badge variant="danger" className="whitespace-nowrap flex items-center gap-1 shadow-2xs">
@@ -1663,6 +1691,7 @@ export function ComunicacaoCalendario({
                             variant="ghost"
                             size="sm"
                             icon={<Edit className="w-3.5 h-3.5" />}
+                            className="min-h-[44px]"
                             onClick={() => {
                               setSelectedDiaDetalhes(null);
                               handleOpenEditModal(post);
@@ -1674,12 +1703,8 @@ export function ComunicacaoCalendario({
                             variant="ghost"
                             size="sm"
                             icon={<Trash2 className="w-3.5 h-3.5 text-rose-600" />}
-                            onClick={async () => {
-                              if (confirm('Deseja excluir esta publicação do calendário editorial?')) {
-                                await onDeleteConteudo(post.id);
-                                setSelectedDiaDetalhes(null);
-                              }
-                            }}
+                            className="min-h-[44px]"
+                            onClick={() => setConteudoToDelete(post)}
                           >
                             Excluir
                           </Button>
@@ -1808,7 +1833,7 @@ export function ComunicacaoCalendario({
 
               {/* Campanha Estratégica */}
               <div className="p-3 rounded-2xl bg-[var(--bg-secondary)]/50 border border-[var(--border-default)] flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-[#93368F] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[var(--color-primary-soft)] text-[var(--color-primary)] flex items-center justify-center shrink-0">
                   <Megaphone className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -1956,14 +1981,8 @@ export function ComunicacaoCalendario({
                   variant="ghost"
                   size="sm"
                   icon={<Trash2 className="w-3.5 h-3.5 text-rose-600" />}
-                  onClick={async () => {
-                    if (confirm('Deseja realmente excluir esta publicação do calendário?')) {
-                      const id = selectedConteudoDetalhes.id;
-                      setSelectedConteudoDetalhes(null);
-                      await onDeleteConteudo(id);
-                    }
-                  }}
-                  className="text-rose-600 hover:bg-rose-500/10 flex-1 sm:flex-none justify-center"
+                  onClick={() => setConteudoToDelete(selectedConteudoDetalhes)}
+                  className="text-rose-600 hover:bg-rose-500/10 flex-1 sm:flex-none justify-center min-h-[44px]"
                 >
                   Excluir
                 </Button>
@@ -2456,6 +2475,53 @@ export function ComunicacaoCalendario({
           </div>
         </PapelTimbradoModal>
       )}
+
+      {/* Modal In-App: Confirmar Exclusão de Publicação */}
+      <Modal
+        isOpen={!!conteudoToDelete}
+        onClose={() => !isDeleting && setConteudoToDelete(null)}
+        title="Excluir Publicação"
+        subtitle="Esta ação removerá o conteúdo do calendário editorial."
+        icon={<Trash2 className="w-5 h-5 text-[var(--color-danger)]" />}
+        maxWidth="sm"
+        footer={
+          <div className="flex items-center justify-end gap-3 w-full">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setConteudoToDelete(null)}
+              disabled={isDeleting}
+              className="min-h-[44px]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              icon={isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              className="min-h-[44px]"
+            >
+              {isDeleting ? 'Excluindo...' : 'Confirmar Exclusão'}
+            </Button>
+          </div>
+        }
+      >
+        {conteudoToDelete && (
+          <div className="space-y-3">
+            <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-default)] space-y-1">
+              <p className="font-semibold text-sm text-[var(--text-primary)]">{conteudoToDelete.titulo}</p>
+              <p className="text-xs text-[var(--text-muted)]">
+                Tipo: {conteudoToDelete.tipo_conteudo?.toUpperCase()}
+              </p>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Tem certeza de que deseja excluir permanentemente esta publicação?
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
