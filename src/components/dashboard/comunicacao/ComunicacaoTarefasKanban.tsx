@@ -27,7 +27,6 @@ import {
   Ban,
   RotateCcw,
   AlertOctagon,
-  ShieldCheck,
   Lock,
 } from 'lucide-react';
 import { ConteudoItem } from './ComunicacaoCalendario';
@@ -121,25 +120,29 @@ const COLUNAS_ATIVAS: Array<{
     id: 'a_fazer',
     titulo: 'A Fazer',
     corBarra: 'border-t-slate-600 dark:border-t-slate-400',
-    badgeBg: 'bg-slate-500/15 text-slate-800 dark:text-slate-200 border-slate-500/30',
+    badgeBg:
+      'bg-slate-200 text-slate-900 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-500',
   },
   {
     id: 'em_producao',
     titulo: 'Em Produção',
     corBarra: 'border-t-blue-600 dark:border-t-blue-500',
-    badgeBg: 'bg-blue-500/15 text-blue-800 dark:text-blue-200 border-blue-500/30',
+    badgeBg:
+      'bg-blue-100 text-blue-950 border-blue-300 dark:bg-blue-900/70 dark:text-blue-100 dark:border-blue-600',
   },
   {
     id: 'em_revisao',
     titulo: 'Em Revisão',
     corBarra: 'border-t-amber-500 dark:border-t-amber-400',
-    badgeBg: 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/30',
+    badgeBg:
+      'bg-amber-100 text-amber-950 border-amber-300 dark:bg-amber-900/70 dark:text-amber-100 dark:border-amber-600',
   },
   {
     id: 'concluido',
     titulo: 'Concluído',
     corBarra: 'border-t-emerald-600 dark:border-t-emerald-500',
-    badgeBg: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/30',
+    badgeBg:
+      'bg-emerald-100 text-emerald-950 border-emerald-300 dark:bg-emerald-900/70 dark:text-emerald-100 dark:border-emerald-600',
   },
 ];
 
@@ -650,27 +653,27 @@ export function ComunicacaoTarefasKanban({
     switch (prio) {
       case 'urgente':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25">
-            <Flame className="w-3 h-3 text-rose-600 shrink-0" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-950 border border-rose-300 dark:bg-rose-900/70 dark:text-rose-100 dark:border-rose-600">
+            <Flame className="w-3 h-3 text-rose-700 dark:text-rose-300 shrink-0" />
             <span>Urgente</span>
           </span>
         );
       case 'alta':
         return (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25">
-            <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-950 border border-amber-300 dark:bg-amber-900/70 dark:text-amber-100 dark:border-amber-600">
+            <AlertTriangle className="w-3 h-3 text-amber-700 dark:text-amber-300 shrink-0" />
             <span>Alta</span>
           </span>
         );
       case 'baixa':
         return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
+          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-200 text-slate-900 border border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-500">
             Baixa
           </span>
         );
       default:
         return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-100 text-sky-950 border border-sky-300 dark:bg-sky-900/70 dark:text-sky-100 dark:border-sky-600">
             Normal
           </span>
         );
@@ -679,103 +682,67 @@ export function ComunicacaoTarefasKanban({
 
   return (
     <div className="space-y-4">
-      {/* Banner de Permissão */}
-      <div className="p-3.5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-elevated)] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start sm:items-center gap-3">
-          <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-              canEdit
-                ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
-            }`}
-          >
-            {canEdit ? <ShieldCheck className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
-          </div>
-          <div className="text-xs sm:text-sm">
-            {canEdit ? (
-              <>
-                <p className="font-bold text-[var(--text-primary)]">
-                  {isComunicacao
-                    ? 'Modo Operacional da Comunicação ativo'
-                    : 'Modo Administrativo ativo para gestão do quadro'}
-                </p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Arraste cartões ou use os botões de etapa para gerenciar produções, tickets aprovados e tarefas internas.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="font-bold text-[var(--text-primary)]">
-                  Visualização em Somente Leitura
-                </p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Você pode acompanhar o progresso e detalhes das produções. Criação e movimentação de cartões são exclusivas da equipe de Comunicação.
-                </p>
-              </>
-            )}
-          </div>
-        </div>
-
-        {canEdit && (
-          <Button
-            size="sm"
-            variant="primary"
-            icon={<Plus className="w-4 h-4" />}
-            onClick={() => handleOpenNovaTarefa('a_fazer')}
-            className="w-full sm:w-auto justify-center shrink-0 font-bold min-h-[44px]"
-          >
-            Nova Tarefa
-          </Button>
-        )}
-      </div>
-
-      {/* Barra Superior Unificada: Alternador de Visões + Filtros */}
+      {/* Barra Superior Unificada: Alternador de Visões + Botão Nova Tarefa + Filtros */}
       <div className="p-3.5 sm:p-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-elevated)] shadow-[var(--shadow-card)] space-y-3 card-contrast">
-        {/* Linha 1: Alternador de Visão (Carrossel tátil) */}
-        <div className="flex items-center gap-2 overflow-x-auto touch-pan-x pb-0.5 custom-scrollbar">
-          <button
-            type="button"
-            onClick={() => setVisaoAtiva('quadro')}
-            className={`flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
-              visaoAtiva === 'quadro'
-                ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-xs'
-                : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Layers className="w-4 h-4 shrink-0" />
-            <span>Quadro de Produção</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+        {/* Linha 1: Alternador de Visão (Carrossel tátil) + Ação Principal */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto touch-pan-x pb-0.5 custom-scrollbar">
+            <button
+              type="button"
+              onClick={() => setVisaoAtiva('quadro')}
+              className={`flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
                 visaoAtiva === 'quadro'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                  ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-xs'
+                  : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border-[var(--border-default)] hover:border-[var(--color-primary)]/50'
               }`}
             >
-              {totalAtivos}
-            </span>
-          </button>
+              <Layers className="w-4 h-4 shrink-0" />
+              <span>Quadro de Produção</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                  visaoAtiva === 'quadro'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100'
+                }`}
+              >
+                {totalAtivos}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setVisaoAtiva('cancelados')}
-            className={`flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
-              visaoAtiva === 'cancelados'
-                ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
-                : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-rose-600 dark:hover:text-rose-400'
-            }`}
-          >
-            <Ban className="w-4 h-4 shrink-0" />
-            <span>Cancelados &amp; Não Realizados</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+            <button
+              type="button"
+              onClick={() => setVisaoAtiva('cancelados')}
+              className={`flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
                 visaoAtiva === 'cancelados'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                  ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                  : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border-[var(--border-default)] hover:border-rose-400'
               }`}
             >
-              {totalCancelados}
-            </span>
-          </button>
+              <Ban className="w-4 h-4 shrink-0" />
+              <span>Cancelados &amp; Não Realizados</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                  visaoAtiva === 'cancelados'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-rose-100 text-rose-900 border border-rose-300 dark:bg-rose-900/70 dark:text-rose-100 dark:border-rose-600'
+                }`}
+              >
+                {totalCancelados}
+              </span>
+            </button>
+          </div>
+
+          {canEdit && (
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Plus className="w-4 h-4" />}
+              onClick={() => handleOpenNovaTarefa('a_fazer')}
+              className="w-full sm:w-auto justify-center shrink-0 font-bold min-h-[44px]"
+            >
+              Nova Tarefa
+            </Button>
+          )}
         </div>
 
         {/* Linha 2: Busca e Filtros (Anti-Zoom iOS & Touch 44px) */}
@@ -1076,18 +1043,18 @@ export function ComunicacaoTarefasKanban({
                             {/* Topo do Card: Origem, Prioridade e Handle */}
                             <div className="flex items-center justify-between gap-1.5 flex-wrap">
                               <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
                                   isContent
-                                    ? 'bg-orange-500/15 text-orange-800 dark:text-orange-200 border-orange-500/30'
+                                    ? 'bg-orange-100 text-orange-950 border-orange-300 dark:bg-orange-900/70 dark:text-orange-100 dark:border-orange-600'
                                     : isTicket
-                                    ? 'bg-blue-500/15 text-blue-800 dark:text-blue-200 border-blue-500/30'
-                                    : 'bg-teal-500/15 text-teal-800 dark:text-teal-200 border-teal-500/30'
+                                    ? 'bg-blue-100 text-blue-950 border-blue-300 dark:bg-blue-900/70 dark:text-blue-100 dark:border-blue-600'
+                                    : 'bg-teal-100 text-teal-950 border-teal-300 dark:bg-teal-900/70 dark:text-teal-100 dark:border-teal-600'
                                 }`}
                               >
-                                {isContent && <Share2 className="w-2.5 h-2.5 shrink-0" />}
-                                {isTicket && <Ticket className="w-2.5 h-2.5 shrink-0" />}
-                                {isTask && <CheckSquare className="w-2.5 h-2.5 shrink-0" />}
-                                <span className="truncate max-w-[125px]">{card.tipoRotulo}</span>
+                                {isContent && <Share2 className="w-3 h-3 shrink-0" />}
+                                {isTicket && <Ticket className="w-3 h-3 shrink-0" />}
+                                {isTask && <CheckSquare className="w-3 h-3 shrink-0" />}
+                                <span className="truncate max-w-[130px]">{card.tipoRotulo}</span>
                               </span>
 
                               <div className="flex items-center gap-1">
@@ -1169,20 +1136,20 @@ export function ComunicacaoTarefasKanban({
                             <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-default)]/70">
                               {card.dataLimite ? (
                                 <div
-                                  className={`flex items-center gap-1 font-mono-data text-[10px] ${
+                                  className={`flex items-center gap-1 font-mono-data text-[11px] ${
                                     isPrazoVencido(card.dataLimite, card.coluna)
-                                      ? 'text-rose-700 dark:text-rose-300 font-bold bg-rose-500/15 px-1.5 py-0.5 rounded border border-rose-500/30'
-                                      : 'text-[var(--text-muted)] font-medium'
+                                      ? 'text-rose-950 bg-rose-100 border-rose-300 dark:text-rose-100 dark:bg-rose-900/70 dark:border-rose-600 font-bold px-2 py-0.5 rounded-md border'
+                                      : 'text-[var(--text-secondary)] font-semibold'
                                   }`}
                                 >
                                   {isPrazoVencido(card.dataLimite, card.coluna) ? (
-                                    <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
+                                    <AlertTriangle className="w-3 h-3 text-rose-700 dark:text-rose-300 shrink-0" />
                                   ) : (
                                     <Clock className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
                                   )}
                                   <span>{formatDisplayDate(card.dataLimite)}</span>
                                   {isPrazoVencido(card.dataLimite, card.coluna) && (
-                                    <span className="uppercase text-[8px] font-extrabold">Vencido</span>
+                                    <span className="uppercase text-[9px] font-extrabold">Vencido</span>
                                   )}
                                 </div>
                               ) : (
@@ -1258,21 +1225,21 @@ export function ComunicacaoTarefasKanban({
       {/* ========================================================================= */}
       {visaoAtiva === 'cancelados' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="p-4 rounded-2xl bg-[var(--bg-elevated)] border border-rose-300 dark:border-rose-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs card-contrast">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0">
+              <div className="p-2.5 rounded-xl bg-rose-100 text-rose-800 dark:bg-rose-900/70 dark:text-rose-200 border border-rose-300 dark:border-rose-600 shrink-0">
                 <Ban className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm sm:text-base font-bold text-rose-950 dark:text-rose-100">
+                  <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
                     Cancelados &amp; Não Realizados
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full text-xs font-extrabold bg-rose-500/20 text-rose-800 dark:text-rose-200 border border-rose-500/30">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-100 text-rose-950 border border-rose-300 dark:bg-rose-900/70 dark:text-rose-100 dark:border-rose-600">
                     {totalCancelados} itens
                   </span>
                 </div>
-                <p className="text-xs text-rose-800/80 dark:text-rose-200/80 mt-0.5 font-medium">
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5 font-medium">
                   Demandas, publicações e tarefas suspensas, com justificativa arquivada para histórico.
                 </p>
               </div>
@@ -1317,7 +1284,7 @@ export function ComunicacaoTarefasKanban({
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-800 dark:text-rose-200 border border-rose-500/20">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-950 border border-rose-300 dark:bg-rose-900/70 dark:text-rose-100 dark:border-rose-600">
                           <Ban className="w-3 h-3 shrink-0" />
                           <span>{card.tipoRotulo}</span>
                         </span>
